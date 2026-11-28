@@ -23,7 +23,8 @@ function supabaseConfigurado() {
     typeof window.supabase !== "undefined";
 }
 if (supabaseConfigurado()) {
-  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // Se usa solo el dominio: si pegaste ".../rest/v1/" u otra ruta, se recorta
+  db = window.supabase.createClient(new URL(SUPABASE_URL).origin, SUPABASE_ANON_KEY.trim());
   console.log("Conectado a Supabase");
 } else {
   console.warn("Supabase no está configurado (js/config.js): modo demostración, solo lectura.");
