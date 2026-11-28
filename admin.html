@@ -48,6 +48,18 @@
             <button class="boton sec" type="button" id="btn-salir">Cerrar sesión</button>
         </div>
 
+        <div class="pestanas" role="tablist">
+            <button class="pestana activa" type="button" role="tab" data-tab="recetario" aria-selected="true">Recetario del barman</button>
+            <button class="pestana" type="button" role="tab" data-tab="gestion" aria-selected="false">Agregar / editar</button>
+        </div>
+
+        <section id="tab-recetario">
+            <p class="ayuda" style="margin-bottom:16px">Vista del barman: todos los campos y las medidas. El cliente no ve las medidas.</p>
+            <div id="recetario" class="rejilla-recetas"></div>
+            <p class="sin-datos" id="sin-recetas" hidden>Aún no hay cocteles guardados.</p>
+        </section>
+
+        <div id="tab-gestion" hidden>
         <section class="caja">
             <h2 id="titulo-form">Nuevo coctel</h2>
             <p class="aviso" id="aviso" hidden></p>
@@ -71,9 +83,10 @@
                     <span class="error" id="error-descripcion"></span>
                 </div>
                 <div class="campo campo-completo">
-                    <label for="contenido">Contenido</label>
-                    <textarea id="contenido" name="contenido" placeholder="Un ingrediente por línea&#10;2 oz de ron blanco&#10;1 oz de jugo de limón"></textarea>
-                    <span class="ayuda">Escribe un ingrediente por línea.</span>
+                    <span class="etiqueta-grupo">Ingredientes</span>
+                    <div id="lista-ingredientes"></div>
+                    <button class="boton sec" type="button" id="btn-agregar-ing">+ Agregar ingrediente</button>
+                    <span class="ayuda">El barman ve cantidad y nombre. El cliente solo verá el nombre del ingrediente, sin medidas.</span>
                     <span class="error" id="error-contenido"></span>
                 </div>
                 <div class="campo campo-completo">
@@ -110,6 +123,7 @@
                 <p class="sin-datos" id="sin-datos" hidden>Aún no hay cocteles guardados.</p>
             </div>
         </section>
+        </div>
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
