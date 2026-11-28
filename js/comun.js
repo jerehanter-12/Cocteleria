@@ -6,13 +6,13 @@ const CATEGORIAS = ["Sunrise", "Daiquiri", "Coladas", "Margarita", "Mojito", "Ma
 const EJEMPLOS = [
   { id: 1, nombre: "Tequila Sunrise", tipo: "Sunrise",
     descripcion: "Clásico degradado de amanecer: dulce, cítrico y muy visual.",
-    contenido: "2 oz de tequila\n4 oz de jugo de naranja\n1/2 oz de granadina\nHielo\nRodaja de naranja y cereza" },
+    contenido: "Tequila\nJugo de naranja\nGranadina\nHielo\nRodaja de naranja y cereza" },
   { id: 2, nombre: "Daiquiri Clásico", tipo: "Daiquiri",
     descripcion: "Ron blanco, limón y azúcar: simple, fresco y equilibrado.",
-    contenido: "2 oz de ron blanco\n1 oz de jugo de limón\n3/4 oz de jarabe simple\nHielo" },
+    contenido: "Ron blanco\nJugo de limón\nJarabe simple\nHielo" },
   { id: 3, nombre: "Piña Colada", tipo: "Coladas",
     descripcion: "Cremosa y tropical, servida bien fría.",
-    contenido: "2 oz de ron blanco\n3 oz de jugo de piña\n2 oz de crema de coco\nHielo frappé\nTrozo de piña" }
+    contenido: "Ron blanco\nJugo de piña\nCrema de coco\nHielo frappé\nTrozo de piña" }
 ];
 
 // ---------- Conexión ----------
@@ -38,14 +38,36 @@ async function obtenerCocteles() {
   return r.data;
 }
 
-async function crearCoctel(datos) {
-  const r = await db.from("cocteles").insert(datos);
+// Recetas con medidas: tabla privada, solo el administrador puede leerla (RLS)
+async function obtenerRecetas() {
+  if (db === null) return {};
+  const r = await db.from("recetas").select("coctel_id, ingredientes");
+  if (r.error) throw r.error;
+  const mapa = {};
+  r.data.forEach(function (x) { mapa[x.coctel_id] = x.ingredientes; });
+  return mapa;
+}
+
+async function guardarReceta(id, ingredientes) {
+  const r = await db.from("recetas").upsert({ coctel_id: id, ingredientes: ingredientes }, { onConflict: "coctel_id" });
   if (r.error) throw r.error;
 }
 
-async function actualizarCoctel(id, datos) {
+async function crearCoctel(datos, ingredientes) {
+  const r = await db.from("cocteles").insert(datos).select("id").single();
+  if (r.error) throw r.error;
+  try {
+    await guardarReceta(r.data.id, ingredientes);
+  } catch (e) {
+    await db.from("cocteles").delete().eq("id", r.data.id);   // deshace si falló la receta
+    throw e;
+  }
+}
+
+async function actualizarCoctel(id, datos, ingredientes) {
   const r = await db.from("cocteles").update(datos).eq("id", id);
   if (r.error) throw r.error;
+  await guardarReceta(id, ingredientes);
 }
 
 async function eliminarCoctel(coctel) {
