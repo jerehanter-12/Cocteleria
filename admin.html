@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrador | Coctelería</title>
+    <script>try{var t=localStorage.getItem("temaCocteleria");if(t!=="dark"&&t!=="light"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+    <header class="encabezado">
+        <a class="logo" href="index.html">Cocte<span>lería</span></a>
+        <div class="acciones-cab">
+            <a class="enlace-admin" href="index.html">← Ver carta</a>
+            <button class="btn-tema" id="btn-tema" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Cambiar tema">
+                <svg class="icono-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+                <svg class="icono-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Vista 1: inicio de sesión -->
+    <main class="panel" id="vista-login" hidden>
+        <section class="caja login">
+            <h2>Acceso de administrador</h2>
+            <form id="form-login" class="formulario" novalidate style="grid-template-columns:1fr">
+                <div class="campo">
+                    <label for="usuario">Correo</label>
+                    <input type="text" id="usuario" autocomplete="username" inputmode="email">
+                </div>
+                <div class="campo">
+                    <label for="clave">Contraseña</label>
+                    <input type="password" id="clave" autocomplete="current-password">
+                </div>
+                <span class="error" id="error-login" aria-live="polite"></span>
+                <button class="boton" type="submit">Ingresar</button>
+            </form>
+        </section>
+    </main>
+
+    <!-- Vista 2: panel -->
+    <main class="panel" id="vista-panel" hidden>
+        <div class="barra-panel">
+            <h1>Gestión de cocteles</h1>
+            <button class="boton sec" type="button" id="btn-salir">Cerrar sesión</button>
+        </div>
+
+        <section class="caja">
+            <h2 id="titulo-form">Nuevo coctel</h2>
+            <p class="aviso" id="aviso" hidden></p>
+            <form id="form-coctel" class="formulario" novalidate>
+                <input type="hidden" id="id-edicion">
+                <div class="campo">
+                    <label for="nombre">Nombre</label>
+                    <input type="text" id="nombre" name="nombre" placeholder="Ej: Tequila Sunrise">
+                    <span class="error" id="error-nombre"></span>
+                </div>
+                <div class="campo">
+                    <label for="tipo">Tipo</label>
+                    <select id="tipo" name="tipo">
+                        <option value="">Selecciona un tipo</option>
+                    </select>
+                    <span class="error" id="error-tipo"></span>
+                </div>
+                <div class="campo campo-completo">
+                    <label for="descripcion">Descripción</label>
+                    <textarea id="descripcion" name="descripcion" style="min-height:80px" placeholder="Breve descripción del sabor o estilo"></textarea>
+                    <span class="error" id="error-descripcion"></span>
+                </div>
+                <div class="campo campo-completo">
+                    <label for="contenido">Contenido</label>
+                    <textarea id="contenido" name="contenido" placeholder="Un ingrediente por línea&#10;2 oz de ron blanco&#10;1 oz de jugo de limón"></textarea>
+                    <span class="ayuda">Escribe un ingrediente por línea.</span>
+                    <span class="error" id="error-contenido"></span>
+                </div>
+                <div class="campo campo-completo">
+                    <span class="etiqueta-grupo">Imagen (opcional)</span>
+                    <div class="opciones">
+                        <label><input type="radio" name="origen" value="archivo" checked> Subir desde mi equipo</label>
+                        <label><input type="radio" name="origen" value="url"> Usar un enlace (URL)</label>
+                    </div>
+                    <input type="file" id="archivo" accept="image/*">
+                    <input type="text" id="url-imagen" placeholder="https://ejemplo.com/foto.jpg" hidden>
+                    <div class="vista-previa" id="vista-previa" hidden>
+                        <img id="img-previa" alt="Vista previa de la imagen">
+                        <button class="btn-mini peligro" type="button" id="btn-quitar-img">Quitar imagen</button>
+                    </div>
+                    <span class="ayuda">Si subes un archivo, se reduce y se guarda en este navegador. Con enlace, la imagen debe seguir disponible en internet.</span>
+                    <span class="error" id="error-imagen"></span>
+                </div>
+                <div class="campo-completo fila-botones">
+                    <button class="boton" type="submit" id="btn-guardar">Guardar coctel</button>
+                    <button class="boton sec" type="button" id="btn-cancelar" hidden>Cancelar edición</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="caja">
+            <h2>Cocteles guardados</h2>
+            <div class="tabla-contenedor">
+                <table>
+                    <thead>
+                        <tr><th>Imagen</th><th>Nombre</th><th>Tipo</th><th>Descripción</th><th>Acciones</th></tr>
+                    </thead>
+                    <tbody id="tabla-cuerpo"></tbody>
+                </table>
+                <p class="sin-datos" id="sin-datos" hidden>Aún no hay cocteles guardados.</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/comun.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

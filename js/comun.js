@@ -1,0 +1,131 @@
+// ===== Datos compartidos: categorías, conexión a Supabase y sesión =====
+const BUCKET = "cocteles";
+const CATEGORIAS = ["Sunrise", "Daiquiri", "Coladas", "Margarita", "Mojito", "Martini", "Sour", "Otros"];
+
+// Solo se usan si Supabase aún no está configurado (modo demostración, solo lectura)
+const EJEMPLOS = [
+  { id: 1, nombre: "Tequila Sunrise", tipo: "Sunrise",
+    descripcion: "Clásico degradado de amanecer: dulce, cítrico y muy visual.",
+    contenido: "2 oz de tequila\n4 oz de jugo de naranja\n1/2 oz de granadina\nHielo\nRodaja de naranja y cereza" },
+  { id: 2, nombre: "Daiquiri Clásico", tipo: "Daiquiri",
+    descripcion: "Ron blanco, limón y azúcar: simple, fresco y equilibrado.",
+    contenido: "2 oz de ron blanco\n1 oz de jugo de limón\n3/4 oz de jarabe simple\nHielo" },
+  { id: 3, nombre: "Piña Colada", tipo: "Coladas",
+    descripcion: "Cremosa y tropical, servida bien fría.",
+    contenido: "2 oz de ron blanco\n3 oz de jugo de piña\n2 oz de crema de coco\nHielo frappé\nTrozo de piña" }
+];
+
+// ---------- Conexión ----------
+let db = null;
+function supabaseConfigurado() {
+  return typeof SUPABASE_URL === "string" && typeof SUPABASE_ANON_KEY === "string" &&
+    SUPABASE_URL.indexOf("TU-PROYECTO") === -1 && SUPABASE_ANON_KEY.indexOf("TU-CLAVE") === -1 &&
+    typeof window.supabase !== "undefined";
+}
+if (supabaseConfigurado()) {
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  console.log("Conectado a Supabase");
+} else {
+  console.warn("Supabase no está configurado (js/config.js): modo demostración, solo lectura.");
+}
+
+// ---------- Cocteles (CRUD) ----------
+async function obtenerCocteles() {
+  if (db === null) return EJEMPLOS.slice();
+  const r = await db.from("cocteles").select("*").order("creado", { ascending: false });
+  if (r.error) throw r.error;
+  return r.data;
+}
+
+async function crearCoctel(datos) {
+  const r = await db.from("cocteles").insert(datos);
+  if (r.error) throw r.error;
+}
+
+async function actualizarCoctel(id, datos) {
+  const r = await db.from("cocteles").update(datos).eq("id", id);
+  if (r.error) throw r.error;
+}
+
+async function eliminarCoctel(coctel) {
+  const r = await db.from("cocteles").delete().eq("id", coctel.id);
+  if (r.error) throw r.error;
+  await borrarImagen(coctel.imagen);
+}
+
+// ---------- Imágenes (Storage) ----------
+async function subirImagen(blob) {
+  const nombre = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+  const r = await db.storage.from(BUCKET).upload(nombre, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+  if (r.error) throw r.error;
+  return db.storage.from(BUCKET).getPublicUrl(nombre).data.publicUrl;
+}
+
+// Solo borra imágenes que estén en nuestro bucket (no las de enlaces externos)
+async function borrarImagen(url) {
+  if (db === null || !url) return;
+  const marca = "/storage/v1/object/public/" + BUCKET + "/";
+  const i = url.indexOf(marca);
+  if (i === -1) return;
+  const ruta = decodeURIComponent(url.slice(i + marca.length));
+  const r = await db.storage.from(BUCKET).remove([ruta]);
+  if (r.error) console.warn("No se pudo borrar la imagen:", r.error.message);
+}
+
+// ---------- Sesión de administrador ----------
+async function obtenerSesion() {
+  if (db === null) return null;
+  const r = await db.auth.getSession();
+  return r.data.session;
+}
+
+async function iniciarSesion(correo, clave) {
+  const r = await db.auth.signInWithPassword({ email: correo, password: clave });
+  if (r.error) throw r.error;
+  return r.data.user;
+}
+
+async function cerrarSesion() {
+  if (db !== null) await db.auth.signOut();
+}
+
+// Comodidad de la interfaz: la seguridad real la imponen las políticas RLS
+async function esAdministrador(usuarioId) {
+  const r = await db.from("administradores").select("user_id").eq("user_id", usuarioId).maybeSingle();
+  return !r.error && r.data !== null;
+}
+
+function crearElemento(etiqueta, clase, texto) {
+  const el = document.createElement(etiqueta);
+  if (clase) el.className = clase;
+  if (texto !== undefined) el.textContent = texto;
+  return el;
+}
+
+// ===== Modo claro / oscuro (se recuerda en localStorage) =====
+const CLAVE_TEMA = "temaCocteleria";
+
+function aplicarTema(tema) {
+  document.documentElement.setAttribute("data-theme", tema);
+}
+
+function temaInicial() {
+  try {
+    const guardado = localStorage.getItem(CLAVE_TEMA);
+    if (guardado === "dark" || guardado === "light") return guardado;
+  } catch (e) { /* sin almacenamiento */ }
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+aplicarTema(temaInicial());
+
+document.addEventListener("DOMContentLoaded", function () {
+  const boton = document.getElementById("btn-tema");
+  if (!boton) return;
+  boton.addEventListener("click", function () {
+    const nuevo = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    aplicarTema(nuevo);
+    try { localStorage.setItem(CLAVE_TEMA, nuevo); } catch (e) { /* ignorar */ }
+    console.log("Tema cambiado a:", nuevo);
+  });
+});
