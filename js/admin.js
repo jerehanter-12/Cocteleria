@@ -23,11 +23,69 @@ let imagenActual = "";       // URL guardada o escrita
 let blobPendiente = null;    // imagen elegida desde el equipo, aún sin subir
 let imagenOriginal = "";     // imagen que tenía el coctel al editarlo
 let cocteles = [];           // copia local para el botón Editar
+let recetas = {};            // id del coctel -> ingredientes con medidas (solo administrador)
+const listaIng = document.getElementById("lista-ingredientes");
 
 CATEGORIAS.forEach(function (cat) {
   const o = document.createElement("option");
   o.value = cat; o.textContent = cat;
   selectTipo.appendChild(o);
+});
+
+// ---------- Ingredientes (cantidad + nombre) ----------
+function agregarFila(cantidad, ingrediente) {
+  const fila = crearElemento("div", "fila-ing");
+  const c = document.createElement("input");
+  c.type = "text"; c.className = "ing-cantidad"; c.maxLength = 30;
+  c.placeholder = "Cantidad (2 oz)"; c.value = cantidad || "";
+  c.setAttribute("aria-label", "Cantidad");
+  const n = document.createElement("input");
+  n.type = "text"; n.className = "ing-nombre"; n.maxLength = 60;
+  n.placeholder = "Ingrediente (ron blanco)"; n.value = ingrediente || "";
+  n.setAttribute("aria-label", "Ingrediente");
+  const q = crearElemento("button", "quitar-ing", "✕");
+  q.type = "button";
+  q.setAttribute("aria-label", "Quitar ingrediente");
+  q.addEventListener("click", function () {
+    fila.remove();
+    if (listaIng.children.length === 0) agregarFila();
+  });
+  fila.appendChild(c); fila.appendChild(n); fila.appendChild(q);
+  listaIng.appendChild(fila);
+}
+
+function cargarIngredientes(lista) {
+  listaIng.innerHTML = "";
+  (lista && lista.length > 0 ? lista : [{}, {}]).forEach(function (i) { agregarFila(i.cantidad, i.ingrediente); });
+}
+
+function leerIngredientes() {
+  return Array.prototype.map.call(listaIng.querySelectorAll(".fila-ing"), function (f) {
+    return {
+      cantidad: f.querySelector(".ing-cantidad").value.trim(),
+      ingrediente: f.querySelector(".ing-nombre").value.trim()
+    };
+  }).filter(function (i) { return i.cantidad !== "" || i.ingrediente !== ""; });
+}
+
+document.getElementById("btn-agregar-ing").addEventListener("click", function () {
+  agregarFila();
+  listaIng.lastElementChild.querySelector("input").focus();
+});
+
+// ---------- Pestañas ----------
+function activarPestana(nombre) {
+  document.querySelectorAll(".pestana").forEach(function (p) {
+    const activa = p.dataset.tab === nombre;
+    p.classList.toggle("activa", activa);
+    p.setAttribute("aria-selected", activa ? "true" : "false");
+  });
+  document.getElementById("tab-recetario").hidden = nombre !== "recetario";
+  document.getElementById("tab-gestion").hidden = nombre !== "gestion";
+  console.log("Pestaña:", nombre);
+}
+document.querySelectorAll(".pestana").forEach(function (p) {
+  p.addEventListener("click", function () { activarPestana(p.dataset.tab); });
 });
 
 // ---------- Vistas ----------
@@ -202,14 +260,17 @@ campoUrl.addEventListener("change", function () {
 document.getElementById("btn-quitar-img").addEventListener("click", limpiarImagen);
 
 // ---------- Formulario ----------
-function validar(d) {
+function validar(d, ingredientes) {
   const errores = {};
   if (d.nombre.length < 3) errores.nombre = "El nombre debe tener al menos 3 caracteres.";
   if (d.nombre.length > 80) errores.nombre = "El nombre no puede pasar de 80 caracteres.";
   if (d.descripcion.length < 10) errores.descripcion = "La descripción debe tener al menos 10 caracteres.";
   if (d.descripcion.length > 400) errores.descripcion = "La descripción no puede pasar de 400 caracteres.";
-  if (d.contenido.length < 5) errores.contenido = "Escribe el contenido (un ingrediente por línea).";
-  if (d.contenido.length > 1500) errores.contenido = "El contenido no puede pasar de 1500 caracteres.";
+  if (ingredientes.length === 0) {
+    errores.contenido = "Agrega al menos un ingrediente.";
+  } else if (ingredientes.some(function (i) { return i.cantidad === "" || i.ingrediente === ""; })) {
+    errores.contenido = "Cada ingrediente necesita cantidad y nombre.";
+  }
   if (d.tipo === "") errores.tipo = "Selecciona un tipo.";
   return errores;
 }
@@ -227,6 +288,7 @@ function reiniciarForm() {
   limpiarImagen();
   document.querySelector('input[name="origen"][value="archivo"]').checked = true;
   elegirOrigen("archivo");
+  cargarIngredientes([]);
   mostrarErrores({});
   tituloForm.textContent = "Nuevo coctel";
   botonGuardar.textContent = "Guardar coctel";
@@ -235,13 +297,15 @@ function reiniciarForm() {
 
 form.addEventListener("submit", async function (e) {
   e.preventDefault();
+  const ingredientes = leerIngredientes();
   const datos = {
     nombre: form.elements.nombre.value.trim(),
     descripcion: form.elements.descripcion.value.trim(),
-    contenido: form.elements.contenido.value.trim(),
+    // Lo público: solo los nombres, sin medidas. Las medidas van a la tabla privada "recetas".
+    contenido: ingredientes.map(function (i) { return i.ingrediente; }).join("\n"),
     tipo: form.elements.tipo.value
   };
-  const errores = validar(datos);
+  const errores = validar(datos, ingredientes);
   if (campoUrl.value.trim() !== "" && blobPendiente === null && imagenActual !== campoUrl.value.trim()) {
     errores.imagen = "Revisa el enlace de la imagen.";
   }
@@ -263,12 +327,12 @@ form.addEventListener("submit", async function (e) {
     }
 
     if (campoId.value !== "") {
-      await actualizarCoctel(Number(campoId.value), datos);
+      await actualizarCoctel(Number(campoId.value), datos, ingredientes);
       if (imagenOriginal && imagenOriginal !== datos.imagen) await borrarImagen(imagenOriginal);
       mostrarAviso("Coctel actualizado.", "ok");
       console.log("Coctel editado:", datos.nombre);
     } else {
-      await crearCoctel(datos);
+      await crearCoctel(datos, ingredientes);
       mostrarAviso("Coctel guardado. Ya aparece en la página de inicio.", "ok");
       console.log("Coctel creado:", datos.nombre);
     }
@@ -284,16 +348,92 @@ form.addEventListener("submit", async function (e) {
 
 botonCancelar.addEventListener("click", reiniciarForm);
 
+// ---------- Editar ----------
+function editarCoctel(c) {
+  limpiarImagen();
+  campoId.value = c.id;
+  form.elements.nombre.value = c.nombre;
+  form.elements.descripcion.value = c.descripcion;
+  form.elements.tipo.value = c.tipo;
+  // Si no hay receta guardada, se parte de los nombres públicos sin cantidad
+  cargarIngredientes(recetas[c.id] || c.contenido.split("\n").map(function (n) { return { cantidad: "", ingrediente: n }; }));
+  imagenOriginal = c.imagen || "";
+  imagenActual = c.imagen || "";
+  const propia = !c.imagen || c.imagen.indexOf("/storage/v1/object/public/" + BUCKET + "/") !== -1;
+  document.querySelector('input[name="origen"][value="' + (propia ? "archivo" : "url") + '"]').checked = true;
+  elegirOrigen(propia ? "archivo" : "url");
+  if (!propia) campoUrl.value = c.imagen;
+  ponerImagen(c.imagen || "");
+  tituloForm.textContent = "Editar coctel";
+  botonGuardar.textContent = "Actualizar coctel";
+  botonCancelar.hidden = false;
+  activarPestana("gestion");
+  form.scrollIntoView({ behavior: "smooth" });
+  console.log("Editando:", c.nombre);
+}
+
+// ---------- Recetario del barman (todo con medidas) ----------
+function pintarRecetario() {
+  const cont = document.getElementById("recetario");
+  cont.innerHTML = "";
+  document.getElementById("sin-recetas").hidden = cocteles.length > 0;
+
+  cocteles.forEach(function (c) {
+    const t = crearElemento("article", "tarjeta");
+    if (c.imagen) {
+      const img = crearElemento("img", "tarjeta-img");
+      img.src = c.imagen; img.alt = "Foto de " + c.nombre; img.loading = "lazy";
+      img.addEventListener("error", function () { img.remove(); });
+      t.appendChild(img);
+    }
+    const meta = crearElemento("div", "receta-meta");
+    meta.appendChild(crearElemento("span", "pildora", c.tipo));
+    t.appendChild(meta);
+    t.appendChild(crearElemento("h4", "", c.nombre));
+    t.appendChild(crearElemento("p", "descripcion", c.descripcion));
+    t.appendChild(crearElemento("h5", "", "Receta con medidas"));
+
+    const ul = crearElemento("ul", "medidas");
+    const ing = recetas[c.id];
+    if (ing && ing.length > 0) {
+      ing.forEach(function (i) {
+        const li = document.createElement("li");
+        li.appendChild(crearElemento("span", "cant", i.cantidad || "—"));
+        li.appendChild(crearElemento("span", "", i.ingrediente));
+        ul.appendChild(li);
+      });
+    } else {
+      ul.appendChild(crearElemento("li", "", "Sin medidas guardadas: edita el coctel para agregarlas."));
+    }
+    t.appendChild(ul);
+
+    const cli = crearElemento("p", "vista-cliente");
+    cli.appendChild(crearElemento("strong", "", "El cliente ve: "));
+    cli.appendChild(document.createTextNode(c.contenido.split("\n").join(", ")));
+    t.appendChild(cli);
+
+    const acc = crearElemento("div", "receta-acciones");
+    const be = crearElemento("button", "btn-mini", "Editar");
+    be.type = "button";
+    be.addEventListener("click", function () { editarCoctel(c); });
+    acc.appendChild(be);
+    t.appendChild(acc);
+    cont.appendChild(t);
+  });
+}
+
 // ---------- Tabla ----------
 async function cargarTabla() {
   try {
     cocteles = await obtenerCocteles();
+    recetas = await obtenerRecetas();
   } catch (err) {
     console.error("No se pudo leer la base de datos:", err);
     mostrarAviso("No se pudieron cargar los cocteles.", "error");
     return;
   }
   pintarTabla();
+  pintarRecetario();
 }
 
 function pintarTabla() {
@@ -328,26 +468,7 @@ function pintarTabla() {
     const acc = crearElemento("td", "acciones");
     const be = crearElemento("button", "btn-mini", "Editar");
     be.type = "button";
-    be.addEventListener("click", function () {
-      limpiarImagen();
-      campoId.value = c.id;
-      form.elements.nombre.value = c.nombre;
-      form.elements.descripcion.value = c.descripcion;
-      form.elements.contenido.value = c.contenido;
-      form.elements.tipo.value = c.tipo;
-      imagenOriginal = c.imagen || "";
-      imagenActual = c.imagen || "";
-      const propia = !c.imagen || c.imagen.indexOf("/storage/v1/object/public/" + BUCKET + "/") !== -1;
-      document.querySelector('input[name="origen"][value="' + (propia ? "archivo" : "url") + '"]').checked = true;
-      elegirOrigen(propia ? "archivo" : "url");
-      if (!propia) campoUrl.value = c.imagen;
-      ponerImagen(c.imagen || "");
-      tituloForm.textContent = "Editar coctel";
-      botonGuardar.textContent = "Actualizar coctel";
-      botonCancelar.hidden = false;
-      form.scrollIntoView({ behavior: "smooth" });
-      console.log("Editando:", c.nombre);
-    });
+    be.addEventListener("click", function () { editarCoctel(c); });
     const bx = crearElemento("button", "btn-mini peligro", "Eliminar");
     bx.type = "button";
     bx.addEventListener("click", async function () {
@@ -368,4 +489,5 @@ function pintarTabla() {
   });
 }
 
+cargarIngredientes([]);
 iniciar();
