@@ -31,11 +31,18 @@ if (supabaseConfigurado()) {
 }
 
 // ---------- Cocteles (CRUD) ----------
+// Orden alfabético por nombre (respeta tildes y la ñ en español)
+function ordenarPorNombre(lista) {
+  return lista.slice().sort(function (a, b) {
+    return a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+  });
+}
+
 async function obtenerCocteles() {
-  if (db === null) return EJEMPLOS.slice();
-  const r = await db.from("cocteles").select("*").order("creado", { ascending: false });
+  if (db === null) return ordenarPorNombre(EJEMPLOS);
+  const r = await db.from("cocteles").select("*");
   if (r.error) throw r.error;
-  return r.data;
+  return ordenarPorNombre(r.data);
 }
 
 // Recetas con medidas: tabla privada, solo el administrador puede leerla (RLS)
