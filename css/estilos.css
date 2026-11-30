@@ -268,7 +268,7 @@ html[data-theme="dark"] .btn-tema .icono-luna{display:none}
 #btn-agregar-ing{align-self:flex-start;padding:8px 18px;min-height:40px}
 
 /* ---- Recetario del barman ---- */
-.rejilla-recetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+#recetario{display:flex;flex-direction:column;gap:14px}
 .receta-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .pildora{
   font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
@@ -286,4 +286,31 @@ html[data-theme="dark"] .pildora{color:#1d0f08}
 @media (max-width:600px){
   .fila-ing{grid-template-columns:96px 1fr 44px}
   .pestana{flex:1;padding:12px 8px;font-size:14px}
+}
+
+/* ---- Interruptor visible / oculto ---- */
+.receta-acciones{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.interruptor{
+  display:inline-flex;align-items:center;gap:10px;cursor:pointer;
+  background:transparent;border:none;color:var(--texto);font:inherit;font-size:13px;font-weight:600;
+  min-height:44px;padding:0 4px;
+}
+.interruptor:disabled{opacity:.6;cursor:progress}
+.interruptor:focus-visible{outline:3px solid var(--acento);outline-offset:2px;border-radius:999px}
+.pista-sw{
+  position:relative;width:44px;height:24px;border-radius:999px;flex-shrink:0;
+  background:var(--borde);transition:background-color .2s;
+}
+.pista-sw::after{
+  content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;
+  background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3);
+}
+.interruptor[aria-checked="true"] .pista-sw{background:var(--acento)}
+.interruptor[aria-checked="true"] .pista-sw::after{transform:translateX(20px)}
+.tarjeta.oculta{border-style:dashed}
+.tarjeta.oculta > *:not(.receta-acciones){opacity:.55}
+.etiqueta-oculto{
+  display:inline-block;margin-bottom:8px;
+  font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;
+  color:var(--suave);border:1px solid var(--borde);border-radius:999px;padding:3px 10px;
 }
