@@ -61,7 +61,7 @@ function pintar(cocteles) {
 }
 
 contenedor.appendChild(crearElemento("p", "vacio", "Cargando la carta..."));
-obtenerCocteles().then(pintar).catch(function (error) {
+obtenerCocteles(false).then(pintar).catch(function (error) {
   console.error("Error al cargar los cocteles:", error);
   contenedor.innerHTML = "";
   contenedor.appendChild(crearElemento("p", "aviso error", "No se pudo cargar la carta. Intenta de nuevo más tarde."));
