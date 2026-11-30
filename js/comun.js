@@ -38,11 +38,21 @@ function ordenarPorNombre(lista) {
   });
 }
 
-async function obtenerCocteles() {
-  if (db === null) return ordenarPorNombre(EJEMPLOS);
-  const r = await db.from("cocteles").select("*");
+// incluirOcultos = true solo en el panel del administrador
+async function obtenerCocteles(incluirOcultos) {
+  if (db === null) {
+    return ordenarPorNombre(EJEMPLOS.filter(function (c) { return incluirOcultos || c.visible !== false; }));
+  }
+  let consulta = db.from("cocteles").select("*");
+  if (!incluirOcultos) consulta = consulta.eq("visible", true);
+  const r = await consulta;
   if (r.error) throw r.error;
   return ordenarPorNombre(r.data);
+}
+
+async function cambiarVisibilidad(id, visible) {
+  const r = await db.from("cocteles").update({ visible: visible }).eq("id", id);
+  if (r.error) throw r.error;
 }
 
 // Recetas con medidas: tabla privada, solo el administrador puede leerla (RLS)
