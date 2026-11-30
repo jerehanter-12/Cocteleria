@@ -88,6 +88,102 @@ document.querySelectorAll(".pestana").forEach(function (p) {
   p.addEventListener("click", function () { activarPestana(p.dataset.tab); });
 });
 
+// ---------- Órdenes de clientes (columna fija a la derecha) ----------
+const listaOrdenes = document.getElementById("lista-ordenes");
+const swPedidos = document.getElementById("sw-pedidos");
+const avisoOrdenes = document.getElementById("aviso-ordenes");
+const INTERVALO_ORDENES_MS = 15000;     // se revisan nuevas órdenes cada 15 s
+let temporizadorOrdenes = null;
+let ordenes = [];
+let idsOrdenesVistos = null;            // null = primera carga (no avisa)
+
+function pintarSwitchPedidos(activo) {
+  swPedidos.setAttribute("aria-checked", activo ? "true" : "false");
+  swPedidos.querySelector(".interruptor-texto").textContent = activo ? "Recibiendo pedidos" : "Pedidos desactivados";
+}
+
+swPedidos.addEventListener("click", async function () {
+  const nuevo = swPedidos.getAttribute("aria-checked") !== "true";
+  swPedidos.disabled = true;
+  try {
+    await guardarPedidosActivos(nuevo);
+    pintarSwitchPedidos(nuevo);
+    console.log("Pedidos " + (nuevo ? "activados" : "desactivados"));
+  } catch (err) {
+    console.error("No se pudo cambiar el ajuste de pedidos:", err);
+    mostrarAviso("No se pudo cambiar: " + (err.message || "error"), "error", avisoOrdenes);
+  } finally {
+    swPedidos.disabled = false;
+  }
+});
+
+function pintarOrdenes() {
+  listaOrdenes.innerHTML = "";
+  const contador = document.getElementById("contador-ordenes");
+  contador.textContent = ordenes.length;
+  contador.hidden = ordenes.length === 0;
+  document.getElementById("sin-ordenes").hidden = ordenes.length > 0;
+
+  ordenes.forEach(function (o) {
+    const tarjeta = crearElemento("article", "orden-card");
+    tarjeta.appendChild(crearElemento("strong", "orden-coctel", o.coctel_nombre));
+    tarjeta.appendChild(crearElemento("span", "orden-cliente", o.cliente));
+    const hecho = crearElemento("button", "btn-mini", "Marcar como hecho");
+    hecho.type = "button";
+    hecho.addEventListener("click", async function () {
+      hecho.disabled = true;
+      try {
+        await marcarPedidoHecho(o.id);
+        console.log("Orden hecha:", o.coctel_nombre, "para", o.cliente);
+        ordenes = ordenes.filter(function (x) { return x.id !== o.id; });
+        pintarOrdenes();
+      } catch (err) {
+        console.error("No se pudo marcar la orden:", err);
+        hecho.disabled = false;
+        mostrarAviso("No se pudo marcar como hecha.", "error", avisoOrdenes);
+      }
+    });
+    tarjeta.appendChild(hecho);
+    listaOrdenes.appendChild(tarjeta);
+  });
+}
+
+async function cargarOrdenes() {
+  try {
+    const nuevas = await obtenerPedidosPendientes();
+    if (idsOrdenesVistos !== null) {
+      const recientes = nuevas.filter(function (o) { return !idsOrdenesVistos.has(o.id); });
+      if (recientes.length > 0) {
+        mostrarToast("Nueva orden: " + recientes[0].coctel_nombre + " · " + recientes[0].cliente);
+        console.log("Llegaron " + recientes.length + " orden(es) nuevas");
+      }
+    }
+    idsOrdenesVistos = new Set(nuevas.map(function (o) { return o.id; }));
+    ordenes = nuevas;
+    avisoOrdenes.hidden = true;
+    pintarOrdenes();
+  } catch (err) {
+    console.error("No se pudieron leer las órdenes:", err);
+    mostrarAviso("No se pudieron cargar las órdenes. ¿Ejecutaste migracion_pedidos.sql?", "error", avisoOrdenes);
+  }
+}
+
+async function iniciarOrdenes() {
+  detenerOrdenes();
+  idsOrdenesVistos = null;
+  const ajustes = await obtenerAjustes();
+  pintarSwitchPedidos(ajustes.pedidos_activos === true);
+  await cargarOrdenes();
+  temporizadorOrdenes = setInterval(cargarOrdenes, INTERVALO_ORDENES_MS);
+}
+
+function detenerOrdenes() {
+  if (temporizadorOrdenes !== null) clearInterval(temporizadorOrdenes);
+  temporizadorOrdenes = null;
+  ordenes = [];
+  pintarOrdenes();
+}
+
 // ---------- Vistas ----------
 function mostrarLogin(mensaje) {
   vistaLogin.hidden = false;
@@ -98,6 +194,7 @@ function mostrarLogin(mensaje) {
 async function mostrarPanel() {
   vistaLogin.hidden = true;
   vistaPanel.hidden = false;
+  iniciarOrdenes();
   await cargarTabla();
 }
 
@@ -147,6 +244,7 @@ formLogin.addEventListener("submit", async function (e) {
 });
 
 document.getElementById("btn-salir").addEventListener("click", async function () {
+  detenerOrdenes();
   await cerrarSesion();
   console.log("Sesión cerrada");
   mostrarLogin();
