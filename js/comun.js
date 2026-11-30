@@ -93,6 +93,39 @@ async function eliminarCoctel(coctel) {
   await borrarImagen(coctel.imagen);
 }
 
+// ---------- Órdenes de clientes ----------
+async function obtenerAjustes() {
+  if (db === null) return { pedidos_activos: false };
+  const r = await db.from("ajustes").select("pedidos_activos").eq("id", 1).maybeSingle();
+  if (r.error || r.data === null) {
+    console.warn("No se pudieron leer los ajustes (¿ejecutaste migracion_pedidos.sql?)");
+    return { pedidos_activos: false };
+  }
+  return r.data;
+}
+
+async function guardarPedidosActivos(valor) {
+  const r = await db.from("ajustes").update({ pedidos_activos: valor }).eq("id", 1);
+  if (r.error) throw r.error;
+}
+
+// El nombre del coctel lo completa la base de datos a partir del id
+async function crearPedido(coctelId, cliente) {
+  const r = await db.from("pedidos").insert({ coctel_id: coctelId, cliente: cliente });
+  if (r.error) throw r.error;
+}
+
+async function obtenerPedidosPendientes() {
+  const r = await db.from("pedidos").select("*").eq("hecho", false).order("creado", { ascending: true });
+  if (r.error) throw r.error;
+  return r.data;
+}
+
+async function marcarPedidoHecho(id) {
+  const r = await db.from("pedidos").update({ hecho: true }).eq("id", id);
+  if (r.error) throw r.error;
+}
+
 // ---------- Imágenes (Storage) ----------
 async function subirImagen(blob) {
   const nombre = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
@@ -133,6 +166,23 @@ async function cerrarSesion() {
 async function esAdministrador(usuarioId) {
   const r = await db.from("administradores").select("user_id").eq("user_id", usuarioId).maybeSingle();
   return !r.error && r.data !== null;
+}
+
+// Notificación breve (aviso "Orden enviada", "Nueva orden", ...)
+function mostrarToast(texto) {
+  let t = document.getElementById("toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    t.className = "toast";
+    t.setAttribute("role", "status");
+    t.setAttribute("aria-live", "polite");
+    document.body.appendChild(t);
+  }
+  t.textContent = texto;
+  t.classList.add("visible");
+  clearTimeout(mostrarToast.temporizador);
+  mostrarToast.temporizador = setTimeout(function () { t.classList.remove("visible"); }, 3500);
 }
 
 function crearElemento(etiqueta, clase, texto) {
