@@ -42,7 +42,8 @@
     </main>
 
     <!-- Vista 2: panel -->
-    <main class="panel" id="vista-panel" hidden>
+    <main class="panel panel-con-ordenes" id="vista-panel" hidden>
+        <div class="panel-principal">
         <div class="barra-panel">
             <h1>Gestión de cocteles</h1>
             <button class="boton sec" type="button" id="btn-salir">Cerrar sesión</button>
@@ -125,6 +126,20 @@
             </div>
         </section>
         </div>
+        </div>
+
+        <!-- Columna fija de órdenes de clientes -->
+        <aside class="ordenes" aria-label="Órdenes de clientes">
+            <h2 class="ordenes-titulo">ORDEN <span class="contador-ordenes" id="contador-ordenes" hidden>0</span></h2>
+            <button class="interruptor" id="sw-pedidos" type="button" role="switch" aria-checked="false">
+                <span class="pista-sw"></span>
+                <span class="interruptor-texto">Recibir pedidos</span>
+            </button>
+            <p class="ayuda">Al activarlo, la carta muestra el botón "Ordenar" a los clientes.</p>
+            <p class="aviso" id="aviso-ordenes" hidden></p>
+            <div id="lista-ordenes"></div>
+            <p class="sin-datos" id="sin-ordenes">Sin órdenes pendientes.</p>
+        </aside>
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
