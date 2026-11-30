@@ -314,3 +314,64 @@ html[data-theme="dark"] .pildora{color:#1d0f08}
   font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;
   color:var(--suave);border:1px solid var(--borde);border-radius:999px;padding:3px 10px;
 }
+
+/* ---- Panel con columna de órdenes (boceto: columna fija a la derecha) ---- */
+.panel.panel-con-ordenes{
+  max-width:1320px;
+  display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start;
+}
+.panel-principal{min-width:0}
+.ordenes{
+  position:sticky;top:20px;align-self:start;
+  max-height:calc(100vh - 40px);overflow-y:auto;
+  background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
+  padding:20px 16px;
+}
+.ordenes-titulo{
+  font-family:"Inter",system-ui,sans-serif;font-size:14px;font-weight:700;letter-spacing:.2em;
+  text-align:center;margin-bottom:12px;
+}
+.contador-ordenes{
+  display:inline-block;min-width:22px;padding:1px 7px;margin-left:6px;border-radius:999px;
+  background:var(--acento);color:var(--on-acento);font-size:12px;letter-spacing:0;
+}
+.ordenes .interruptor{width:100%;justify-content:center}
+.ordenes .ayuda{text-align:center;margin:0 0 14px}
+#lista-ordenes{display:flex;flex-direction:column;gap:10px}
+.orden-card{
+  display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;
+  background:var(--superficie-2);border:1px solid var(--borde);border-radius:10px;padding:14px 12px;
+}
+.orden-coctel{font-size:16px}
+.orden-cliente{font-size:14px;color:var(--suave);margin-bottom:8px}
+
+/* ---- Pedido del cliente en la carta ---- */
+.orden-caja{margin-top:16px}
+.btn-ordenar{padding:8px 22px;min-height:40px}
+.form-orden{display:flex;flex-direction:column;gap:6px}
+.form-orden label{font-size:13px;font-weight:600}
+.form-orden input{
+  font:inherit;font-size:16px;color:var(--texto);background:var(--fondo);
+  border:1px solid var(--borde);border-radius:10px;padding:10px 12px;width:100%;
+}
+.form-orden input:focus{outline:3px solid var(--acento);outline-offset:1px}
+.form-orden .fila-botones .boton{padding:8px 20px;min-height:40px}
+
+/* ---- Notificación (toast) ---- */
+.toast{
+  position:fixed;left:50%;bottom:24px;z-index:50;
+  transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:var(--morado);color:var(--fondo);font-weight:700;
+  padding:12px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.3);
+  max-width:calc(100vw - 32px);text-align:center;
+  transition:opacity .25s,transform .25s;
+}
+.toast.visible{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1000px){
+  .panel.panel-con-ordenes{grid-template-columns:1fr}
+  .ordenes{position:static;order:-1;max-height:50vh}
+}
+
+/* El encabezado del admin se alinea con el panel ancho */
+body:has(.panel-con-ordenes) .encabezado{max-width:1320px}
